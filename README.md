@@ -1,4 +1,12 @@
-# StemWise DSP
+# ElasticAudioDSP
+
+[![Build and tests](https://github.com/IncludeClassified/ElasticAudioDSP/actions/workflows/ci.yml/badge.svg)](https://github.com/IncludeClassified/ElasticAudioDSP/actions/workflows/ci.yml)
+
+**Keep music on a single timeline while changing tempo and pitch.**
+
+For practice players, transcription tools and audio applications, independent speed and pitch changes are difficult at boundaries and on attacks. ElasticAudioDSP packages the actual streaming processing, adaptive waveform overlap, pitch transitions and pinned stereo resampling components with runnable synthetic tests. The Linux host tests include precise output counters and transition-boundary checks; they do not establish subjective quality on every recording.
+
+The existing CMake package and C++ symbols are kept unchanged to preserve the tested integration API.
 
 A C++20 extraction of the audio processing used in StemWise: streaming tempo and
 pitch processing, transitions across the direct and processed paths, and stereo
@@ -88,10 +96,10 @@ project as a whole. The three vendored components
 retain their own notices: Signalsmith Stretch, Signalsmith Linear and SpeexDSP.
 See [PROVENANCE.md](PROVENANCE.md) and `third_party/vendor-sources.json`.
 
-Related StemWise repositories:
-- [StemWise-Source](https://github.com/IncludeClassified/StemWise-Source): alignment engine and related evaluation.
-- [StemWise-Mixer](https://github.com/IncludeClassified/StemWise-Mixer): the separate native mixing component.
+Related standalone libraries:
+- [SungAlign](https://github.com/IncludeClassified/SungAlign): alignment engine and related evaluation.
+- [StemBus](https://github.com/IncludeClassified/StemBus): the separate native mixing component.
 
 ## Using both native libraries
 
-The mixer and DSP can be linked into one C++20 consumer. A local clean CMake 3.31.6 test against both installed packages passed in both public-header include orders. See the [combined consumer](https://github.com/IncludeClassified/StemWise-DSP/tree/main/tests/combined-consumer) for the commands; this tests coexistence, not audio-device scheduling.
+The mixer and DSP can be linked into one C++20 consumer. A local clean CMake 3.31.6 test against both installed packages passed in both public-header include orders. See the [combined consumer](https://github.com/IncludeClassified/ElasticAudioDSP/tree/main/tests/combined-consumer) for the commands; this tests coexistence, not audio-device scheduling.
