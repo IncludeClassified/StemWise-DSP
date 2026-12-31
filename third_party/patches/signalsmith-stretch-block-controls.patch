@@ -1,0 +1,81 @@
+Subject: Latch pitch and formant controls at spectral block boundaries
+
+A change in active channel count can move a split analysis step across
+a control edit. Keep the ratios and compensation mode fixed for the entire block.
+
+diff --git a/signalsmith-stretch.h b/signalsmith-stretch.h
+index 5f2dc141c..f8d81234f 100644
+--- a/signalsmith-stretch.h
++++ b/signalsmith-stretch.h
+@@ -350,7 +350,14 @@ struct SignalsmithStretch {
+ 				}
+ 
+ 				blockProcess.newSpectrum = didSeek || (inputInterval > 0);
+-				blockProcess.mappedFrequencies = customFreqMap || freqMultiplier != 1;
++				// StemWise splits each spectrum across callbacks. Latch the controls here:
++				// inactive lanes can change when a later step runs, never which parameters it sees.
++				blockProcess.pitchRatio = freqMultiplier;
++				blockProcess.tonalityLimit = freqTonalityLimit;
++				blockProcess.formantRatio = formantMultiplier;
++				blockProcess.inverseFormantRatio = invFormantMultiplier;
++				blockProcess.formantCompensation = formantCompensation;
++				blockProcess.mappedFrequencies = customFreqMap || blockProcess.pitchRatio != 1;
+ 				if (blockProcess.newSpectrum) {
+ 					// make sure the previous input is the correct distance in the past (give or take 1 sample)
+ 					blockProcess.reanalysePrev = didSeek || std::abs(inputInterval - int(stft.defaultInterval())) > 1;
+@@ -360,7 +367,7 @@ struct SignalsmithStretch {
+ 					blockProcess.steps += stft.analyseSteps() + 1;
+ 				}
+ 				
+-				blockProcess.processFormants = formantMultiplier != 1 || (formantCompensation && blockProcess.mappedFrequencies);
++				blockProcess.processFormants = blockProcess.formantRatio != 1 || (blockProcess.formantCompensation && blockProcess.mappedFrequencies);
+ 
+ 				blockProcess.timeFactor = didSeek ? seekTimeFactor : stft.defaultInterval()/static_cast<Sample>(std::max(1, inputInterval));
+ 				didSeek = false;
+@@ -552,6 +559,9 @@ private:
+ 		
+ 		bool newSpectrum = false;
+ 		bool reanalysePrev = false;
++		Sample pitchRatio = 1, tonalityLimit = 0.5;
++		Sample formantRatio = 1, inverseFormantRatio = 1;
++		bool formantCompensation = false;
+ 		bool mappedFrequencies = false;
+ 		bool processFormants = false;
+ 		Sample timeFactor;
+@@ -908,10 +918,10 @@ private:
+ 	
+ 	Sample mapFreq(Sample freq) const {
+ 		if (customFreqMap) return customFreqMap(freq);
+-		if (freq > freqTonalityLimit) {
+-			return freq + (freqMultiplier - 1)*freqTonalityLimit;
++		if (freq > blockProcess.tonalityLimit) {
++			return freq + (blockProcess.pitchRatio - 1)*blockProcess.tonalityLimit;
+ 		}
+-		return freq*freqMultiplier;
++		return freq*blockProcess.pitchRatio;
+ 	}
+ 	
+ 	// Identifies spectral peaks using energy across all channels
+@@ -977,10 +987,10 @@ private:
+ 
+ 	// If we mapped formants the same way as mapFreq(), this would be the inverse
+ 	Sample invMapFormant(Sample freq) const {
+-		if (freq*invFormantMultiplier > freqTonalityLimit) {
+-			return freq + (1 - formantMultiplier)*freqTonalityLimit;
++		if (freq*blockProcess.inverseFormantRatio > blockProcess.tonalityLimit) {
++			return freq + (1 - blockProcess.formantRatio)*blockProcess.tonalityLimit;
+ 		}
+-		return freq*invFormantMultiplier;
++		return freq*blockProcess.inverseFormantRatio;
+ 	}
+ 
+ 	Sample freqEstimateWeighted = 0;
+@@ -1076,7 +1086,7 @@ private:
+ 
+ 			for (int b = 0; b < bands; ++b) {
+ 				Sample inputF = bandToFreq(static_cast<Sample>(b));
+-				Sample outputF = formantCompensation ? mapFreq(inputF) : inputF;
++				Sample outputF = blockProcess.formantCompensation ? mapFreq(inputF) : inputF;
+ 				outputF = invMapFormant(outputF);
+ 
+ 				Sample inputE = formantMetric[b];

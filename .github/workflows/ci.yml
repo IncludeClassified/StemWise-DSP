@@ -1,0 +1,24 @@
+name: Native DSP
+on:
+  push:
+  pull_request:
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vendor integrity
+        run: python3 -B tests/verify_vendor.py
+      - name: Configure
+        run: cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/cmake --parallel 2
+      - name: Regression tests
+        run: ctest --test-dir build/cmake --output-on-failure
+      - name: Install
+        run: cmake --install build/cmake --prefix "$PWD/build/install"
+      - name: Independent installed-package consumer
+        run: |
+          cmake -S tests/installed-consumer -B build/installed-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/install"
+          cmake --build build/installed-consumer --parallel 2
+          ctest --test-dir build/installed-consumer --output-on-failure

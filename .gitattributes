@@ -1,0 +1,5 @@
+# Do not normalize imported source, vendor files, patch bytes or their manifests.
+# Preserves provenance hashes on checkouts, including Windows with core.autocrlf.
+* -text
+# Generated shell scripts are POSIX LF; keep them directly executable.
+*.sh text eol=lf

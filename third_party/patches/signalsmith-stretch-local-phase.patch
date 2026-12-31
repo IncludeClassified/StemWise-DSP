@@ -1,0 +1,64 @@
+Subject: Preserve the analysis hop and local harmonic phase when stretching tempo
+
+--- a/signalsmith-stretch.h
++++ b/signalsmith-stretch.h
+@@ -359,8 +359,8 @@
+ 				blockProcess.formantCompensation = formantCompensation;
+ 				blockProcess.mappedFrequencies = customFreqMap || blockProcess.pitchRatio != 1;
+ 				if (blockProcess.newSpectrum) {
+-					// make sure the previous input is the correct distance in the past (give or take 1 sample)
+-					blockProcess.reanalysePrev = didSeek || std::abs(inputInterval - int(stft.defaultInterval())) > 1;
++					// Even a single sample of error bends sustained high notes near unity.
++					blockProcess.reanalysePrev = didSeek || inputInterval != int(stft.defaultInterval());
+ 					if (blockProcess.reanalysePrev) blockProcess.steps += stft.analyseSteps() + 1;
+ 
+ 					// analyse a new input
+@@ -705,6 +705,9 @@
+ 		Sample smoothingBins = Sample(stft.fftSamples())/stft.defaultInterval();
+ 		int longVerticalStep = static_cast<int>(std::round(smoothingBins));
+ 		timeFactor = std::max<Sample>(timeFactor, 1/maxCleanStretch);
++		// At deep slowdowns adjacent output bins describe input components
++		// further apart. Give a sustained partial more of its own phase.
++		const Sample deep = std::clamp((timeFactor - Sample(4./3))*Sample(5), Sample(0), Sample(1));
+ 		bool randomTimeFactor = (timeFactor > maxCleanStretch);
+ 		std::uniform_real_distribution<Sample> timeFactorDist(maxCleanStretch*2*randomTimeFactor - timeFactor, timeFactor);
+ 
+@@ -810,7 +813,19 @@
+ 				auto *bins = bandsForChannel(maxChannel);
+ 				auto &outputBin = bins[b];
+ 
+-				Complex phase = 0;
++				// During untransposed stretches a stable partial should follow its own
++				// phase before borrowing from bins a whole hop frequency away. Ease back
++				// to the original links for rising attacks and high-frequency detail.
++				Sample local = 0;
++				if (blockProcess.newSpectrum && !blockProcess.mappedFrequencies && b < 63*smoothingBins) {
++					Sample previous = _impl::norm(outputBin.prevInput);
++					Sample ratio = std::min(previous, maxEnergy)/(std::max(previous, maxEnergy) + noiseFloor);
++					Sample threshold = Sample(0.28) - Sample(0.20)*deep;
++					Sample stable = std::clamp((ratio - threshold)*(Sample(2.1) + deep), Sample(0), Sample(1));
++					Sample bandWeight = std::min(Sample(1), (63 - b/smoothingBins)/36);
++					local = stable*bandWeight;
++				}
++				Complex phase = outputBin.output*(local*maxEnergy*(1 + deep));
+ 				auto mapPoint = outputMap[b];
+ 
+ 				// Upwards vertical steps
+@@ -827,7 +842,7 @@
+ 						Complex longVerticalTwist = _impl::mul<true>(prediction.input, longDownInput);
+ 
+ 						auto &longDownBin = bins[b - longVerticalStep];
+-						phase += _impl::mul(longDownBin.output, longVerticalTwist);
++						phase += _impl::mul(longDownBin.output, longVerticalTwist)*(1 - local);
+ 					}
+ 				}
+ 				// Downwards vertical steps
+@@ -850,7 +865,7 @@
+ 						Complex longVerticalTwist = _impl::mul<true>(longUpPrediction.input, longDownInput);
+ 
+ 						auto &longUpBin = bins[b + longVerticalStep];
+-						phase += _impl::mul<true>(longUpBin.output, longVerticalTwist);
++						phase += _impl::mul<true>(longUpBin.output, longVerticalTwist)*(1 - local);
+ 					}
+ 				}
+ 
