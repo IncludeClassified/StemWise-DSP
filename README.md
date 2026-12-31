@@ -103,3 +103,7 @@ Related standalone libraries:
 ## Using both native libraries
 
 The mixer and DSP can be linked into one C++20 consumer. A local clean CMake 3.31.6 test against both installed packages passed in both public-header include orders. See the [combined consumer](https://github.com/IncludeClassified/ElasticAudioDSP/tree/main/tests/combined-consumer) for the commands; this tests coexistence, not audio-device scheduling.
+
+### Working audio pipeline example
+
+[Run the chained PCM fixture](examples/chained-consumer/README.md): an independently installed StemBus and ElasticAudioDSP processed 16,384 stereo output frames, verified three authored beat onsets and 8,192 safe Original-fallback frames. The Linux host fixture passed; this is synthetic integration, not a device or music-quality benchmark.

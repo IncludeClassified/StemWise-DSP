@@ -22,3 +22,21 @@ jobs:
           cmake -S tests/installed-consumer -B build/installed-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/install"
           cmake --build build/installed-consumer --parallel 2
           ctest --test-dir build/installed-consumer --output-on-failure
+
+      - uses: actions/checkout@v4
+        with:
+          repository: IncludeClassified/StemBus
+          ref: 6c923af2d72ed15d3ed954a49c14b3a903c02ec1
+          path: _stembus-release
+          persist-credentials: false
+      - name: Build and install pinned StemBus
+        run: |
+          cmake -S _stembus-release -B build/stembus -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DSTEMWISE_BUILD_EXAMPLES=OFF
+          cmake --build build/stembus --parallel 2
+          cmake --install build/stembus --prefix "$PWD/build/install-stembus"
+      - name: Chained synthetic DSP-to-mixer PCM integration
+        run: |
+          cmake -S examples/chained-consumer -B build/chained -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$PWD/build/install;$PWD/build/install-stembus"
+          cmake --build build/chained --parallel 2
+          ctest --test-dir build/chained --output-on-failure
+          ./build/chained/chained_pcm
